@@ -72,50 +72,54 @@ public class DamageRestrict {
 	}
 	
 	public static void filterDamageScore(String inputFilename, String outputFilename, String damageTag, float damageThreshold, String reference, int compression) throws IOException {
-		SamReader inputReader = null;
+		boolean isCramOutput = AlignmentComparison.isCramFilename(outputFilename);
+		if (isCramOutput && reference == null) {
+			throw new IllegalArgumentException("Missing CRAM reference file");
+		}
+		Path referencePath = null;
 		SamReaderFactory samReaderFactory = SamReaderFactory.makeDefault();
-		CRAMReferenceSource cramReference = null;
 		if (reference != null) {
-			Path referencePath = Paths.get(reference);
-			cramReference = new ReferenceSource(referencePath);
+			referencePath = Paths.get(reference);
+			CRAMReferenceSource cramReference = new ReferenceSource(referencePath);
 			samReaderFactory.referenceSource(cramReference);
 		}
-		if(AlignmentComparison.isCramFilename(inputFilename)) {
-			inputReader = SamReaderFactory.makeDefault().referenceSource(cramReference).open(SamInputResource.of(new BufferedInputStream(new FileInputStream(inputFilename))));
-		} else {
-			inputReader = samReaderFactory.open(SamInputResource.of(new BufferedInputStream(new FileInputStream(inputFilename))));
-		}
-		SAMRecordIterator inputIterator = inputReader.iterator();
-		SAMFileHeader header = inputReader.getFileHeader();
 		
-		SAMFileWriter output;
 		SAMFileWriterFactory outputFileFactory = new SAMFileWriterFactory();
 		outputFileFactory.setCompressionLevel(compression);
-		BufferedOutputStream outputFile = new BufferedOutputStream(new FileOutputStream(outputFilename));
-		if(outputFilename.toLowerCase().endsWith(".cram")){
-			output = outputFileFactory.makeCRAMWriter(header, outputFile, new java.io.File(reference));
-		} else if(outputFilename.toLowerCase().endsWith(".bam")) {
-			output = outputFileFactory.makeBAMWriter(header, true, outputFile);
-		} else {
-			output = outputFileFactory.makeSAMWriter(header, true, outputFile);
-		}
 		
-		while(inputIterator.hasNext()){
-			// iterate through alignments
-			SAMRecord record = null;
-			try{
-				record = inputIterator.next();
-				if (record.hasAttribute(damageTag) && record.getFloatAttribute(damageTag) > damageThreshold) {
-					output.addAlignment(record);
-				}
+		try (SamReader inputReader = samReaderFactory.open(SamInputResource.of(new BufferedInputStream(new FileInputStream(inputFilename))));
+				SAMRecordIterator inputIterator = inputReader.iterator()) {
+			SAMFileHeader header = inputReader.getFileHeader();
+			BufferedOutputStream outputFile = new BufferedOutputStream(new FileOutputStream(outputFilename));
+			SAMFileWriter output;
+			if (isCramOutput) {
+				output = outputFileFactory.makeCRAMWriter(header, outputFile, referencePath);
+			} else if (outputFilename.toLowerCase().endsWith(".bam")) {
+				output = outputFileFactory.makeBAMWriter(header, true, outputFile);
+			} else {
+				output = outputFileFactory.makeSAMWriter(header, true, outputFile);
 			}
-			catch(Exception e){
-				System.err.println(e.toString());
-				if(record != null) {
-					System.err.println(record.toString());
+			
+			try {
+				while (inputIterator.hasNext()) {
+					// iterate through alignments
+					SAMRecord record = null;
+					try {
+						record = inputIterator.next();
+						if (record.hasAttribute(damageTag) && record.getFloatAttribute(damageTag) > damageThreshold) {
+							output.addAlignment(record);
+						}
+					}
+					catch (Exception e) {
+						System.err.println(e.toString());
+						if (record != null) {
+							System.err.println(record.toString());
+						}
+					}
 				}
+			} finally {
+				output.close();
 			}
 		}
-		output.close();
 	}
 }

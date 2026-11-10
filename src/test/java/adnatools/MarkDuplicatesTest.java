@@ -352,7 +352,7 @@ public class MarkDuplicatesTest {
 
 	private Map<String, Boolean> readDuplicateFlags(String filename) throws IOException {
 		Map<String, Boolean> duplicateFlags = new HashMap<String, Boolean>();
-		try (SamReader reader = SamReaderFactory.makeDefault().open(new java.io.File(filename));
+		try (SamReader reader = SamReaderFactory.makeDefault().open(java.nio.file.Paths.get(filename));
 				SAMRecordIterator iterator = reader.iterator()) {
 			while (iterator.hasNext()) {
 				SAMRecord record = iterator.next();
@@ -364,7 +364,7 @@ public class MarkDuplicatesTest {
 
 	private List<String> readReadNames(String filename) throws IOException {
 		List<String> readNames = new ArrayList<String>();
-		try (SamReader reader = SamReaderFactory.makeDefault().open(new java.io.File(filename));
+		try (SamReader reader = SamReaderFactory.makeDefault().open(java.nio.file.Paths.get(filename));
 				SAMRecordIterator iterator = reader.iterator()) {
 			while (iterator.hasNext()) {
 				readNames.add(iterator.next().getReadName());

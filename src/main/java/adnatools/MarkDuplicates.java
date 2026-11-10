@@ -178,21 +178,19 @@ public class MarkDuplicates {
 
 	public void markDuplicates(String inputFilename, String outputFilename, String reference, int compression,
 			boolean useBAM, String[] commandLineArgs) throws IOException {
+		boolean isCramOutput = AlignmentComparison.isCramFilename(outputFilename);
+		if (isCramOutput && reference == null) {
+			throw new IllegalArgumentException("Missing CRAM reference file");
+		}
+		Path referencePath = null;
 		SamReaderFactory samReaderFactory = SamReaderFactory.makeDefault();
-		CRAMReferenceSource cramReference = null;
 		if (reference != null) {
-			Path referencePath = Paths.get(reference);
-			cramReference = new ReferenceSource(referencePath);
+			referencePath = Paths.get(reference);
+			CRAMReferenceSource cramReference = new ReferenceSource(referencePath);
 			samReaderFactory.referenceSource(cramReference);
 		}
 
-		SamReader reader;
-		if (AlignmentComparison.isCramFilename(inputFilename)) {
-			reader = SamReaderFactory.makeDefault().referenceSource(cramReference)
-					.open(SamInputResource.of(new BufferedInputStream(new FileInputStream(inputFilename))));
-		} else {
-			reader = samReaderFactory.open(SamInputResource.of(new BufferedInputStream(new FileInputStream(inputFilename))));
-		}
+		SamReader reader = samReaderFactory.open(SamInputResource.of(new BufferedInputStream(new FileInputStream(inputFilename))));
 
 		SAMFileHeader header = reader.getFileHeader();
 		if (commandLineArgs != null) {
@@ -202,8 +200,8 @@ public class MarkDuplicates {
 		outputFileFactory.setCompressionLevel(compression);
 		BufferedOutputStream outputFile = new BufferedOutputStream(new FileOutputStream(outputFilename));
 		SAMFileWriter output;
-		if (AlignmentComparison.isCramFilename(outputFilename)) {
-			output = outputFileFactory.makeCRAMWriter(header, outputFile, new java.io.File(reference));
+		if (isCramOutput) {
+			output = outputFileFactory.makeCRAMWriter(header, outputFile, referencePath);
 		} else if (useBAM || outputFilename.toLowerCase().endsWith(".bam")) {
 			output = outputFileFactory.makeBAMWriter(header, true, outputFile);
 		} else {
