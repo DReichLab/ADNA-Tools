@@ -40,7 +40,7 @@ import htsjdk.samtools.cram.ref.ReferenceSource;
  * Mark or remove PCR/optical duplicates in coordinate-sorted SAM/BAM/CRAM files.
  * Duplicates share the same reference, alignment start, read length, strand, optional tag (typically XD),
  * and library (LB read group tag). Reads in different libraries are not marked as duplicates unless
- * those libraries are grouped together with --library-group.
+ * those libraries are grouped together with --library-group, or all libraries are combined with --ignore-libraries.
  * The read with the highest average base quality is retained; others are marked duplicate.
  */
 public class MarkDuplicates {
@@ -67,13 +67,22 @@ public class MarkDuplicates {
 	 */
 	static class LibraryDeduplicationScope {
 		private final Map<String, String> libraryToScope;
+		private final boolean ignoreLibraries;
 
 		LibraryDeduplicationScope() {
 			libraryToScope = new HashMap<String, String>();
+			ignoreLibraries = false;
+		}
+
+		/** @param ignoreLibraries if true, all libraries share one scope */
+		LibraryDeduplicationScope(boolean ignoreLibraries) {
+			libraryToScope = new HashMap<String, String>();
+			this.ignoreLibraries = ignoreLibraries;
 		}
 
 		LibraryDeduplicationScope(String[] groupSpecs) {
 			libraryToScope = new HashMap<String, String>();
+			ignoreLibraries = false;
 			if (groupSpecs == null) {
 				return;
 			}
@@ -94,6 +103,9 @@ public class MarkDuplicates {
 		}
 
 		String scopeFor(SAMRecord record) {
+			if (ignoreLibraries) {
+				return "";
+			}
 			String library = getLibrary(record);
 			if (libraryToScope.containsKey(library)) {
 				return libraryToScope.get(library);
@@ -128,6 +140,8 @@ public class MarkDuplicates {
 		options.addOption("R", "remove-duplicates", false, "Remove duplicate reads from output instead of marking them");
 		options.addOption("b", "BAM", false, "Write BAM output (also inferred from .bam extension)");
 		options.addOption("c", "compression", true, "HTSJDK compression level for BAM/CRAM (0-9, default 5)");
+		options.addOption(null, "ignore-libraries", false,
+				"Ignore libraries (LB): reads from all libraries can be duplicates of each other. Incompatible with --library-group");
 		options.addOption(Option.builder("g").longOpt("library-group").hasArg()
 				.desc("Library names (LB) to deduplicate together, separated by commas or spaces; repeatable for multiple groups")
 				.get());
@@ -161,8 +175,15 @@ public class MarkDuplicates {
 			throw new RuntimeException("Missing CRAM reference file");
 		}
 
-		LibraryDeduplicationScope libraryScope = new LibraryDeduplicationScope(
-				commandLine.getOptionValues("library-group"));
+		LibraryDeduplicationScope libraryScope;
+		if (commandLine.hasOption("ignore-libraries")) {
+			if (commandLine.hasOption("library-group")) {
+				throw new IllegalArgumentException("--ignore-libraries cannot be combined with --library-group");
+			}
+			libraryScope = new LibraryDeduplicationScope(true);
+		} else {
+			libraryScope = new LibraryDeduplicationScope(commandLine.getOptionValues("library-group"));
+		}
 		MarkDuplicates markDuplicates = new MarkDuplicates(duplicateTag, useTagInKey, removeDuplicates, libraryScope);
 		markDuplicates.markDuplicates(inputFilename, outputFilename, cramReference, compression, useBAM, args);
 

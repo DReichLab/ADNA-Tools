@@ -221,6 +221,27 @@ public class MarkDuplicatesTest {
 	}
 
 	@Test
+	public void testIgnoreLibrariesCombinesAllLibraries() {
+		MarkDuplicates.LibraryDeduplicationScope libraryScope = new MarkDuplicates.LibraryDeduplicationScope(true);
+		SAMRecord libA = buildRecord("libA", "chr1", 100, false, "tag");
+		SAMRecord libB = buildRecord("libB", "chr1", 100, false, "tag");
+		SAMRecord libC = buildRecord("libC", "chr1", 100, false, "tag");
+		assertEquals(MarkDuplicates.duplicateKey(libA, "XD", true, libraryScope),
+				MarkDuplicates.duplicateKey(libB, "XD", true, libraryScope));
+		assertEquals(MarkDuplicates.duplicateKey(libA, "XD", true, libraryScope),
+				MarkDuplicates.duplicateKey(libC, "XD", true, libraryScope));
+		assertEquals(MarkDuplicates.duplicateKey(libB, "XD", true, libraryScope),
+				MarkDuplicates.duplicateKey(libC, "XD", true, libraryScope));
+		// check both directions for symmetry
+		assertEquals(MarkDuplicates.duplicateKey(libB, "XD", true, libraryScope),
+				MarkDuplicates.duplicateKey(libA, "XD", true, libraryScope));
+		assertEquals(MarkDuplicates.duplicateKey(libC, "XD", true, libraryScope),
+				MarkDuplicates.duplicateKey(libA, "XD", true, libraryScope));
+		assertEquals(MarkDuplicates.duplicateKey(libC, "XD", true, libraryScope),
+				MarkDuplicates.duplicateKey(libB, "XD", true, libraryScope));
+	}
+
+	@Test
 	public void testLibraryGroupAcceptsSpaceDelimitedLibraries() {
 		MarkDuplicates.LibraryDeduplicationScope libraryScope = new MarkDuplicates.LibraryDeduplicationScope(
 				new String[] { "libA libB" });
