@@ -6,6 +6,10 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Set;
 
 import org.apache.commons.cli.CommandLine;
 import org.apache.commons.cli.CommandLineParser;
@@ -40,6 +44,7 @@ public class AlignmentComparison {
 		Options options = new Options();
 		options.addRequiredOption("c", "check", true, "SAM/BAM/CRAM file to check. This program checks that all reads from inputs files are present in this file.");
 		options.addOption(inputFiles);
+		options.addOption("a", "all-tags", false, "Check all optional tags present on either read, instead of only the tags listed as trailing arguments.");
 		options.addOption("r", "reference", true, "CRAM reference: if any cram files are used, the reference must be specified and the same for all CRAM files.");
 		CommandLine commandLine	= parser.parse(options, args);
 		
@@ -68,7 +73,7 @@ public class AlignmentComparison {
 		}
 		
 		String[] tagsToCheck = commandLine.getArgs();
-		boolean match = compareAlignmentFiles(checkFilename, inputFilenames, tagsToCheck, cramReference);
+		boolean match = compareAlignmentFiles(checkFilename, inputFilenames, tagsToCheck, cramReference, commandLine.hasOption("all-tags"));
 		System.out.println("Match: " + match);
 		return match ? MATCH : NO_MATCH;
 	}
@@ -107,9 +112,9 @@ public class AlignmentComparison {
 		Object xTag = x.getAttribute(tag);
 		Object yTag = y.getAttribute(tag);
 		if(xTag != null) {
-			return xTag.equals(yTag);
+			return Objects.deepEquals(xTag, yTag); // deepEquals handles array-valued tags
 		} else if (yTag != null) {
-			return yTag.equals(xTag);
+			return false;
 		}
 		return true; // both null
 	}
@@ -123,6 +128,13 @@ public class AlignmentComparison {
 	 * @return
 	 */
 	public static boolean compareFullAlignments(SAMRecord x, SAMRecord y, String[] tagsToCheck) {
+		return compareFullAlignments(x, y, tagsToCheck, false);
+	}
+	
+	/**
+	 * @param checkAllTags if true, every tag present on either alignment is compared, in addition to tagsToCheck
+	 */
+	public static boolean compareFullAlignments(SAMRecord x, SAMRecord y, String[] tagsToCheck, boolean checkAllTags) {
 		if (x != null && y != null) {
 			byte[] xSequence = x.getReadBases();
 			byte[] ySequence = y.getReadBases();
@@ -181,7 +193,14 @@ public class AlignmentComparison {
 				return false;
 			}
 
-			for (String tagToCheck : tagsToCheck) {
+			Set<String> tagNames = new LinkedHashSet<>(Arrays.asList(tagsToCheck));
+			if (checkAllTags) {
+				for (SAMRecord.SAMTagAndValue tag : x.getAttributes())
+					tagNames.add(tag.tag);
+				for (SAMRecord.SAMTagAndValue tag : y.getAttributes())
+					tagNames.add(tag.tag);
+			}
+			for (String tagToCheck : tagNames) {
 				if (!checkTag(x, y, tagToCheck)) {
 					System.err.println("tag mismatch: " + tagToCheck);
 					return false;
@@ -195,6 +214,10 @@ public class AlignmentComparison {
 	}
 	
 	public static boolean compareAlignmentFiles(String finalOutputFilename, String[] inputFilenames, String[] tagsToCheck, CRAMReferenceSource reference) throws IOException {
+		return compareAlignmentFiles(finalOutputFilename, inputFilenames, tagsToCheck, reference, false);
+	}
+	
+	public static boolean compareAlignmentFiles(String finalOutputFilename, String[] inputFilenames, String[] tagsToCheck, CRAMReferenceSource reference, boolean checkAllTags) throws IOException {
 		SamReader outputReader = null;
 		SamReader[] inputReaders = new SamReader[inputFilenames.length];
 		SamReaderFactory samReaderFactory = SamReaderFactory.makeDefault();
@@ -240,7 +263,7 @@ public class AlignmentComparison {
 				boolean found = false;
 				for (int n = 0; n < inputIterators.length; n++) {
 					if(compareNames(toFind, currentInputRecords[n])) {
-						if(compareFullAlignments(toFind, currentInputRecords[n], tagsToCheck)) {
+						if(compareFullAlignments(toFind, currentInputRecords[n], tagsToCheck, checkAllTags)) {
 							found = true;
 							if (inputIterators[n].hasNext())
 								currentInputRecords[n] = inputIterators[n].next();

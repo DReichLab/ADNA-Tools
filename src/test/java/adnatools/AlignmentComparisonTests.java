@@ -110,8 +110,64 @@ public class AlignmentComparisonTests {
 		assertFalse(AlignmentComparison.compareFullAlignments(x, y, tags));
 	}
 	
+	/**
+	 * An unlisted tag (ZZ) is present on only one read.
+	 * Without all-tags the difference is ignored because ZZ is not in the explicit tag list.
+	 * With all-tags the comparison fails. It also fails with the arguments swapped, so the comparison is symmetric.
+	 */
 	@Test
-	public void testRecordMappingQualityFlag() throws IOException {
+	public void testRecordAllTagsChangedUnlisted() throws IOException {
+		SAMRecord x = getRecord("multi_lib.sam", 0);
+		SAMRecord y = x.deepCopy();
+		x.setAttribute("ZZ", "changed"); // not in tags
+		assertTrue(AlignmentComparison.compareFullAlignments(x, y, tags));
+		assertTrue(AlignmentComparison.compareFullAlignments(x, y, tags, false));
+		assertFalse(AlignmentComparison.compareFullAlignments(x, y, tags, true));
+		assertFalse(AlignmentComparison.compareFullAlignments(y, x, tags, true)); // symmetric
+	}
+
+	/**
+	 * An unlisted tag (ZZ) is set to different values on the two reads.
+	 * The comparison passes without all-tags and fails with it.
+	 */
+	@Test
+	public void testRecordAllTagsValueDiffers() throws IOException {
+		SAMRecord x = getRecord("multi_lib.sam", 0);
+		SAMRecord y = x.deepCopy();
+		x.setAttribute("ZZ", "a");
+		y.setAttribute("ZZ", "b");
+		assertTrue(AlignmentComparison.compareFullAlignments(x, y, tags, false));
+		assertFalse(AlignmentComparison.compareFullAlignments(x, y, tags, true));
+	}
+
+	/**
+	 * A B-type (numeric array) tag is set on both reads. htsjdk returns these as primitive Java arrays,
+	 * and Object.equals on arrays compares references, so checkTag uses Objects.deepEquals.
+	 * Equal contents must match, and a changed element must not.
+	 */
+	@Test
+	public void testRecordAllTagsArrayValues() throws IOException {
+		SAMRecord x = getRecord("multi_lib.sam", 0);
+		SAMRecord y = x.deepCopy();
+		x.setAttribute("ZB", new int[] {1, 2, 3});
+		y.setAttribute("ZB", new int[] {1, 2, 3});
+		assertTrue(AlignmentComparison.compareFullAlignments(x, y, tags, true));
+		y.setAttribute("ZB", new int[] {1, 2, 4});
+		assertFalse(AlignmentComparison.compareFullAlignments(x, y, tags, true));
+	}
+
+	/**
+	 * A read compared against a copy of itself passes with all-tags on.
+	 */
+	@Test
+	public void testRecordAllTagsIdentical() throws IOException {
+		SAMRecord x = getRecord("multi_lib.sam", 0);
+		SAMRecord y = x.deepCopy();
+		assertTrue(AlignmentComparison.compareFullAlignments(x, y, tags, true));
+	}
+
+	@Test
+	public void testRecordMappingQualityFlag()throws IOException {
 		SAMRecord x = getRecord("multi_lib.sam", 0);
 		SAMRecord y = x.deepCopy();
 		x.setMappingQuality(1);
