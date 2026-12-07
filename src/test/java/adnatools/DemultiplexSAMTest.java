@@ -1,6 +1,6 @@
 package adnatools;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.BufferedInputStream;
 import java.io.File;
@@ -15,9 +15,10 @@ import java.util.Queue;
 import java.util.Set;
 
 import org.apache.commons.cli.ParseException;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.Test;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.io.TempDir;
 
 import htsjdk.samtools.SAMRecord;
 import htsjdk.samtools.SAMRecordIterator;
@@ -26,8 +27,8 @@ import htsjdk.samtools.SamReader;
 import htsjdk.samtools.SamReaderFactory;
 
 public class DemultiplexSAMTest {
-	@Rule
-	public TemporaryFolder testFolder = new TemporaryFolder();
+	@TempDir
+	Path testFolder;
 
 	@Test
 	public void testSelectTopSample() {
@@ -131,7 +132,7 @@ CCGGATG_AATAAGC_CCTTACG:GGAACGT:TTCCGTA:AAGGTAC_TTGTCAG:AATAGCT:CCACTGA:GGCGATC	
 	
 	@Test
 	public void testDemultiplexSam() {
-		String parentDirectory = testFolder.getRoot().toString();
+		String parentDirectory = testFolder.toString();
 		testDemultiplexCommon(parentDirectory, 2, 1, 0, false);
 		// verify output
 		try {
@@ -145,7 +146,7 @@ CCGGATG_AATAAGC_CCTTACG:GGAACGT:TTCCGTA:AAGGTAC_TTGTCAG:AATAGCT:CCACTGA:GGCGATC	
 	// Same as sam above, but with bam format
 	@Test
 	public void testDemultiplexBam() {
-		String parentDirectory = testFolder.getRoot().toString();
+		String parentDirectory = testFolder.toString();
 		testDemultiplexCommon(parentDirectory, 2, 1, 0, true);
 		// verify output
 		try {
@@ -171,7 +172,7 @@ CCGGATG_AATAAGC_CCTTACG:GGAACGT:TTCCGTA:AAGGTAC_TTGTCAG:AATAGCT:CCACTGA:GGCGATC	
 	// Use threshold reads option. This is for low-level shotgun sequencing
 	@Test
 	public void testDemultiplexThreshold() {
-		String parentDirectory = testFolder.getRoot().toString();
+		String parentDirectory = testFolder.toString();
 		testDemultiplexCommon(parentDirectory, 2, 1, 4, true);
 		// verify output
 		try {
@@ -215,10 +216,10 @@ CCGGATG_AATAAGC_CCTTACG:GGAACGT:TTCCGTA:AAGGTAC_TTGTCAG:AATAGCT:CCACTGA:GGCGATC	
 			args.add("--outputDirectory");
 			args.add(parentDirectory);
 			
-			File stdoutFile = testFolder.newFile("stdout");
+			File stdoutFile = Files.createFile(testFolder.resolve("stdout")).toFile();
 			args.add("--stdoutFile");
 			args.add(stdoutFile.getAbsolutePath());
-			File stderrFile = testFolder.newFile("stderr");
+			File stderrFile = Files.createFile(testFolder.resolve("stderr")).toFile();
 			args.add("--stderrFile");
 			args.add(stderrFile.getAbsolutePath());
 			

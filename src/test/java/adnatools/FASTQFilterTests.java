@@ -1,7 +1,7 @@
 package adnatools;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
@@ -16,11 +16,12 @@ import java.util.ArrayList;
 import java.util.zip.GZIPInputStream;
 
 import org.apache.commons.cli.ParseException;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.io.TempDir;
 
 import htsjdk.samtools.fastq.FastqReader;
 import htsjdk.samtools.fastq.FastqRecord;
@@ -32,15 +33,15 @@ public class FASTQFilterTests {
 	private final PrintStream originalSystemOut = System.out;
 	private final InputStream originalSystemIn = System.in;
 	
-	@Rule
-	public TemporaryFolder testFolder = new TemporaryFolder();
+	@TempDir
+	Path testFolder;
 	
-	@Before
+	@BeforeEach
 	public void setUpStreams() {
 	    System.setOut(new PrintStream(outContent));
 	}
 
-	@After
+	@AfterEach
 	public void restoreStreams() {
 	    System.setOut(originalSystemOut);
 	    System.setIn(originalSystemIn);
@@ -51,7 +52,7 @@ public class FASTQFilterTests {
 		ClassLoader classLoader = getClass().getClassLoader();
 		String fastqFilename = classLoader.getResource("fastq/ultima.fastq.gz").getPath();
 		
-		File filteredFile = testFolder.newFile("filtered.fastq.gz");
+		File filteredFile = Files.createFile(testFolder.resolve("filtered.fastq.gz")).toFile();
 		String filteredFilename = filteredFile.getAbsolutePath();
 		String [] args = {"-n", String.valueOf(minimum_length), "-i", fastqFilename, "-o", filteredFilename};
 		
@@ -69,7 +70,7 @@ public class FASTQFilterTests {
 		String fastqFilename = classLoader.getResource("fastq/ultima.fastq.gz").getPath();
 		int mimimum_length_short = 10;
 		
-		File filteredFile = testFolder.newFile("filtered.fastq.gz");
+		File filteredFile = Files.createFile(testFolder.resolve("filtered.fastq.gz")).toFile();
 		String filteredFilename = filteredFile.getAbsolutePath();
 		String [] args = {"-n", String.valueOf(mimimum_length_short), "-i", fastqFilename, "-o", filteredFilename};
 		

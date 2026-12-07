@@ -1,6 +1,6 @@
 package adnatools;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
@@ -18,32 +18,33 @@ import java.util.concurrent.ExecutionException;
 import java.util.zip.GZIPInputStream;
 
 import org.apache.commons.cli.ParseException;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.io.TempDir;
 
 import htsjdk.samtools.fastq.FastqReader;
 
-public class MergeAndTrim {
+public class MergeAndTrimTests {
 	static final int HAMMING_DISTANCE = 1;
 	
-	@Rule
-    public TemporaryFolder tempFolder= new TemporaryFolder();
+	@TempDir
+	Path tempFolder;
 	
 	private final ByteArrayOutputStream outContent = new ByteArrayOutputStream();
 	private final ByteArrayOutputStream errContent = new ByteArrayOutputStream();
 	private final PrintStream originalOut = System.out;
 	private final PrintStream originalErr = System.err;
 
-	@Before
+	@BeforeEach
 	public void setUpStreams() {
 	    System.setOut(new PrintStream(outContent));
 	    System.setErr(new PrintStream(errContent));
 	}
 
-	@After
+	@AfterEach
 	public void restoreStreams() {
 	    System.setOut(originalOut);
 	    System.setErr(originalErr);
@@ -122,9 +123,9 @@ public class MergeAndTrim {
 			screener.setNumOutputFiles(2);
 			File barcodeCountStatisticsFile = new File(barcodeCountsFilename);
 			screener.setBarcodeCountStatistics(new SampleSetsCounter(barcodeCountStatisticsFile));
-			screener.setPrintStream(new FileOutputStream(tempFolder.getRoot() + "/counts"));
+			screener.setPrintStream(new FileOutputStream(tempFolder + "/counts"));
 			
-			String outputFileBase = tempFolder.getRoot() + "/test";
+			String outputFileBase = tempFolder + "/test";
 			screener.performScreeningMergeTrim(4, outputFileBase, r1Filename, r2Filename, i1Filename, i2Filename, null, null);
 		} catch (IOException | ParseException | InterruptedException | ExecutionException e) {
 			fail();
@@ -134,13 +135,13 @@ public class MergeAndTrim {
 		String outputBaseFilename2 = "test_002.fastq.gz";
 		String expectedOutputFilename1 = classLoader.getResource("fastq/" + outputBaseFilename1).getPath();
 		String expectedOutputFilename2 = classLoader.getResource("fastq/" + outputBaseFilename2).getPath();
-		String outputFilename1 = tempFolder.getRoot() + "/" + outputBaseFilename1;
-		String outputFilename2 = tempFolder.getRoot() + "/" + outputBaseFilename2;
+		String outputFilename1 = tempFolder + "/" + outputBaseFilename1;
+		String outputFilename2 = tempFolder + "/" + outputBaseFilename2;
 		// compare results with non-threaded version
 		compareFastq(expectedOutputFilename1, outputFilename1);
 		compareFastq(expectedOutputFilename2, outputFilename2);
 		
-		String countFilename = tempFolder.getRoot() + "/counts";
+		String countFilename = tempFolder + "/counts";
 		compareTextFiles(expectedCountsFilename, countFilename);
 	}
 	
@@ -188,10 +189,10 @@ public class MergeAndTrim {
 			screener.setNumOutputFiles(2);
 			
 			screener.setBarcodeCountStatistics(new SampleSetsCounter(barcodeCountStatisticsFile));
-			String mergedCountsFilename = tempFolder.getRoot() + "/counts";
+			String mergedCountsFilename = tempFolder + "/counts";
 			screener.setPrintStream(new FileOutputStream(mergedCountsFilename));
 			
-			String outputFileBase = tempFolder.getRoot() + "/test";
+			String outputFileBase = tempFolder + "/test";
 			screener.performScreeningMergeTrim(4, outputFileBase, r1Filename, r2Filename, null, null, i5Label, i7Label);
 			// check merge and trim output 
 			// TODO check merges
@@ -205,42 +206,44 @@ public class MergeAndTrim {
 	}
 	
 	// If flowcell 
-	@Test(expected = ExecutionException.class)
+	@Test
 	public void fastqFlowcellMismatch() throws IOException, ParseException, InterruptedException, ExecutionException {
-		ClassLoader classLoader = getClass().getClassLoader();
-		String barcodeFilename = classLoader.getResource("Barcodes_5-7bp").getPath();
-		String i5Filename = classLoader.getResource("i5").getPath();
-		String i7Filename = classLoader.getResource("i7").getPath();
+		assertThrows(ExecutionException.class, () -> {
+			ClassLoader classLoader = getClass().getClassLoader();
+			String barcodeFilename = classLoader.getResource("Barcodes_5-7bp").getPath();
+			String i5Filename = classLoader.getResource("i5").getPath();
+			String i7Filename = classLoader.getResource("i7").getPath();
 
-		String r1Filename = classLoader.getResource("bad_fastq_read_group/1.fastq.gz").getPath();
-		String r2Filename = classLoader.getResource("bad_fastq_read_group/2.fastq.gz").getPath();
+			String r1Filename = classLoader.getResource("bad_fastq_read_group/1.fastq.gz").getPath();
+			String r2Filename = classLoader.getResource("bad_fastq_read_group/2.fastq.gz").getPath();
 
-		List<String> args = new LinkedList<String>();
-		args.add("--i5-indices");
-		args.add(i5Filename);
-		args.add("--i7-indices");
-		args.add(i7Filename);
-		args.add("--barcodes");
-		args.add(barcodeFilename);
-		args.add("--fixed-i5");
-		args.add("CGAATAGA");
-		args.add("--fixed-i7");
-		args.add("AGTCTGGA");
+			List<String> args = new LinkedList<String>();
+			args.add("--i5-indices");
+			args.add(i5Filename);
+			args.add("--i7-indices");
+			args.add(i7Filename);
+			args.add("--barcodes");
+			args.add(barcodeFilename);
+			args.add("--fixed-i5");
+			args.add("CGAATAGA");
+			args.add("--fixed-i7");
+			args.add("AGTCTGGA");
 
-		args.add(r1Filename);
-		args.add(r2Filename);
+			args.add(r1Filename);
+			args.add(r2Filename);
 
-		String parentDirectory = tempFolder.getRoot().toString();
-		String outputRoot = parentDirectory + "/test";
-		args.add(outputRoot);
+			String parentDirectory = tempFolder.toString();
+			String outputRoot = parentDirectory + "/test";
+			args.add(outputRoot);
 
-		String [] args_array = new String[args.size()];
-		int n = 0;
-		for (String arg : args){
-			args_array[n++] = arg;
-		}
+			String [] args_array = new String[args.size()];
+			int n = 0;
+			for (String arg : args){
+				args_array[n++] = arg;
+			}
 
-		IndexAndBarcodeScreener.main(args_array);
+			IndexAndBarcodeScreener.main(args_array);
+		});
 	}
 	
 	// If fastq files for a sample are demultiplexed, then we may have more than one flowcell lane in the same fastq
@@ -266,14 +269,14 @@ public class MergeAndTrim {
 		args.add("--fixed-i7");
 		args.add("AGTCTGGA");
 		args.add("--read-group-file");
-		String readGroupFilename = tempFolder.newFile("readGroup").getPath();
+		String readGroupFilename = Files.createFile(tempFolder.resolve("readGroup")).toFile().getPath();
 		args.add(readGroupFilename);
 		args.add("--disable-flowcell-lane-check");
 
 		args.add(r1Filename);
 		args.add(r2Filename);
 
-		String parentDirectory = tempFolder.getRoot().toString();
+		String parentDirectory = tempFolder.toString();
 		String outputRoot = parentDirectory + "/test";
 		args.add(outputRoot);
 
@@ -286,41 +289,43 @@ public class MergeAndTrim {
 		IndexAndBarcodeScreener.main(args_array);
 	}
 	
-	@Test(expected = IllegalStateException.class)
+	@Test
 	public void multipleFlowcellLanesWithFlowcellLaneCheck() throws Exception {
-		ClassLoader classLoader = getClass().getClassLoader();
-		String barcodeFilename = classLoader.getResource("Barcodes_5-7bp").getPath();
-		String i5Filename = classLoader.getResource("i5").getPath();
-		String i7Filename = classLoader.getResource("i7").getPath();
+		assertThrows(IllegalStateException.class, () -> {
+			ClassLoader classLoader = getClass().getClassLoader();
+			String barcodeFilename = classLoader.getResource("Barcodes_5-7bp").getPath();
+			String i5Filename = classLoader.getResource("i5").getPath();
+			String i7Filename = classLoader.getResource("i7").getPath();
 
-		String r1Filename = classLoader.getResource("fastq_multiple_lanes/1.fastq.gz").getPath();
-		String r2Filename = classLoader.getResource("fastq_multiple_lanes/2.fastq.gz").getPath();
+			String r1Filename = classLoader.getResource("fastq_multiple_lanes/1.fastq.gz").getPath();
+			String r2Filename = classLoader.getResource("fastq_multiple_lanes/2.fastq.gz").getPath();
 
-		List<String> args = new LinkedList<String>();
-		args.add("--i5-indices");
-		args.add(i5Filename);
-		args.add("--i7-indices");
-		args.add(i7Filename);
-		args.add("--barcodes");
-		args.add(barcodeFilename);
-		args.add("--fixed-i5");
-		args.add("CGAATAGA");
-		args.add("--fixed-i7");
-		args.add("AGTCTGGA");
+			List<String> args = new LinkedList<String>();
+			args.add("--i5-indices");
+			args.add(i5Filename);
+			args.add("--i7-indices");
+			args.add(i7Filename);
+			args.add("--barcodes");
+			args.add(barcodeFilename);
+			args.add("--fixed-i5");
+			args.add("CGAATAGA");
+			args.add("--fixed-i7");
+			args.add("AGTCTGGA");
 
-		args.add(r1Filename);
-		args.add(r2Filename);
+			args.add(r1Filename);
+			args.add(r2Filename);
 
-		String parentDirectory = tempFolder.getRoot().toString();
-		String outputRoot = parentDirectory + "/test";
-		args.add(outputRoot);
+			String parentDirectory = tempFolder.toString();
+			String outputRoot = parentDirectory + "/test";
+			args.add(outputRoot);
 
-		String [] args_array = new String[args.size()];
-		int n = 0;
-		for (String arg : args){
-			args_array[n++] = arg;
-		}
+			String [] args_array = new String[args.size()];
+			int n = 0;
+			for (String arg : args){
+				args_array[n++] = arg;
+			}
 
-		IndexAndBarcodeScreener.main(args_array);
+			IndexAndBarcodeScreener.main(args_array);
+		});
 	}
 }

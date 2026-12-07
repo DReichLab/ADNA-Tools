@@ -1,6 +1,6 @@
 package adnatools;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.BufferedInputStream;
 import java.io.File;
@@ -10,9 +10,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.apache.commons.cli.ParseException;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.Test;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.io.TempDir;
 
 import htsjdk.samtools.Cigar;
 import htsjdk.samtools.CigarElement;
@@ -27,8 +28,8 @@ import htsjdk.samtools.TextCigarCodec;
 import htsjdk.samtools.util.CigarUtil;
 
 public class ClipSoftTest {
-	@Rule
-	public TemporaryFolder testFolder = new TemporaryFolder();
+	@TempDir
+	Path testFolder;
 	
 	@Test
 	public void fileTest(){
@@ -454,7 +455,7 @@ public class ClipSoftTest {
 		final int basesToClip = 20; // Clip more bases than are in a read
 		try {
 			// clip test file
-			File clippedSam = testFolder.newFile("clipped.sam");
+			File clippedSam = Files.createFile(testFolder.resolve("clipped.sam")).toFile();
 			String clippedSamFilename = clippedSam.getAbsolutePath();
 			String [] args = {"-n", String.valueOf(basesToClip), "-i", samToClip, "-o", clippedSamFilename};
 			Clipping.main(args);
@@ -501,7 +502,7 @@ public class ClipSoftTest {
 		ClassLoader classLoader = getClass().getClassLoader();
 		String filename = classLoader.getResource("multi_lib.sam").getPath();
 		try {
-			File clippedSam = testFolder.newFile("clipped.sam");
+			File clippedSam = Files.createFile(testFolder.resolve("clipped.sam")).toFile();
 			String clippedSamFilename = clippedSam.getAbsolutePath();
 			String [] args = {"-n", "2", "-i", filename, "-o", clippedSamFilename, "-x", "10", "-s", "Lib2", "-s", "Lib3", "-y", "-0", "-t", "Lib4"};
 			Clipping.main(args);

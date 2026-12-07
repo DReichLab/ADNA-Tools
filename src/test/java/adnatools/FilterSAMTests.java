@@ -1,18 +1,19 @@
 package adnatools;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.Test;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.io.TempDir;
 
 import htsjdk.samtools.SAMRecord;
 import htsjdk.samtools.SAMRecordIterator;
@@ -21,8 +22,8 @@ import htsjdk.samtools.SamReader;
 import htsjdk.samtools.SamReaderFactory;
 
 public class FilterSAMTests {
-	@Rule
-	public TemporaryFolder testFolder = new TemporaryFolder();
+	@TempDir
+	Path testFolder;
 	
 	@Test
 	public void testHit() {
@@ -185,7 +186,7 @@ public class FilterSAMTests {
 		String filename = classLoader.getResource("filter_with_base_quality/filter.sam").getPath();
 		String bedFilename = classLoader.getResource("filter_with_base_quality/edge.bed").getPath();
 		try {
-			File outputFile = testFolder.newFile("clipped.sam");
+			File outputFile = Files.createFile(testFolder.resolve("clipped.sam")).toFile();
 			String outputFilename = outputFile.getAbsolutePath();
 			String[] args = {"-i", filename, "-o", outputFilename, "-m", "0", "-q", "20", "-p", bedFilename};
 			FilterSAM.main(args);
@@ -209,7 +210,7 @@ public class FilterSAMTests {
 		String filename = classLoader.getResource("filter_with_base_quality/filter.sam").getPath();
 		String bedFilename = classLoader.getResource("filter_with_base_quality/edge.bed").getPath();
 		try {
-			File outputFile = testFolder.newFile("clipped.sam");
+			File outputFile = Files.createFile(testFolder.resolve("clipped.sam")).toFile();
 			String outputFilename = outputFile.getAbsolutePath();
 			String[] args = {"-i", filename, "-o", outputFilename, "-m", "0", "-q", "20", "-p", bedFilename, "-n", "2"};
 			FilterSAM.main(args);

@@ -1,11 +1,11 @@
 package adnatools;
 
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.IOException;
 import java.util.List;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class MergeTests {
 	static final int maxPenalty = 3;
@@ -139,15 +139,17 @@ public class MergeTests {
 		assertEquals(p, p_copy);
 	}
 	
-	@Test(expected = IllegalStateException.class)
+	@Test
 	public void MergedReadBadKey() {
-		String name = "@NS500217:348:HTW2FBGXY:1:11101:22352:1064;2_2_Q1_Q2 1:N:0:0";
-		String sequence = "C";
-		String quality  = "E";
+		assertThrows(IllegalStateException.class, () -> {
+			String name = "@NS500217:348:HTW2FBGXY:1:11101:22352:1064;2_2_Q1_Q2 1:N:0:0";
+			String sequence = "C";
+			String quality  = "E";
 		
-		Read r1 = new Read(name, sequence, quality);
-		IndexAndBarcodeKey key = new IndexAndBarcodeKey("1", "2", "Q1", "Q2");
-		MergedRead p = new MergedRead(r1, key);
+			Read r1 = new Read(name, sequence, quality);
+			IndexAndBarcodeKey key = new IndexAndBarcodeKey("1", "2", "Q1", "Q2");
+			MergedRead p = new MergedRead(r1, key);
+		});
 	}
 	
 	@Test

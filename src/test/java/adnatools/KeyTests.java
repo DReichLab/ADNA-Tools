@@ -1,7 +1,7 @@
 package adnatools;
 
-import static org.junit.Assert.*;
-import org.junit.Test;
+import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 
 public class KeyTests {
 	private static final String i5 = "5";
